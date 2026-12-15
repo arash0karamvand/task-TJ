@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.env.*
+node_modules
+dist
+dist-ssr
+*.log
+.idea
+.vscode
+.DS_Store
+Dockerfile
+.dockerignore

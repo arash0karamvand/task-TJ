@@ -1,0 +1,34 @@
+# Logs / caches
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.idea/
+.vscode/
+.DS_Store
+
+# Dependencies & build outputs
+node_modules/
+backend/vendor/
+frontend/dist/
+frontend/dist-ssr/
+
+# Environment & secrets (never publish)
+.env
+.env.*
+backend/.env
+backend/.env.*
+!.env.example
+!backend/.env.example
+!backend/.env.iis.example
+backend/database/*.sqlite
+backend/database/*.sqlite-*
+backend/.phpunit.result.cache
+backend/.phpunit.cache/
+
+# Local demo runtime, archives and release artifacts (kept locally only)
+.runtime/
+archive/
+release/
