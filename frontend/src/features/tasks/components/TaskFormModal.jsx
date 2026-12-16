@@ -5,7 +5,6 @@ import { PRIORITY_LIST, VISIBILITY_OPTIONS } from '@/entities/task/model';
 import { roleLabel } from '@/entities/user/model';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePermissions } from '@/features/auth/usePermissions';
-import { useUserOptions } from '@/features/users/queries';
 import { addDaysISO, formatDualDate, todayISO } from '@/shared/lib/date';
 import { useToast } from '@/shared/ui/Toast';
 import Button from '@/shared/ui/Button';
@@ -14,7 +13,7 @@ import Input from '@/shared/ui/Input';
 import Modal from '@/shared/ui/Modal';
 import Select from '@/shared/ui/Select';
 import Textarea from '@/shared/ui/Textarea';
-import { useCreateTask, useUpdateTask } from '../queries';
+import { useAssignableUsers, useCreateTask, useUpdateTask } from '../queries';
 
 function initialState(user, task, defaultDate) {
   return {
@@ -30,13 +29,13 @@ function initialState(user, task, defaultDate) {
 
 export default function TaskFormModal({ open, onClose, task = null, defaultDate = '', onSaved }) {
   const { user } = useAuth();
-  const { isManager, canAssignTo } = usePermissions();
+  const { isManager } = usePermissions();
   const toast = useToast();
   const [form, setForm] = useState(() => initialState(user, task, defaultDate));
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
 
-  const { data: users = [] } = useUserOptions({ enabled: open && isManager });
+  const { data: assignableUsers = [] } = useAssignableUsers({ enabled: open });
   const createTask = useCreateTask();
   const updateTask = useUpdateTask();
   const saving = createTask.isPending || updateTask.isPending;
@@ -49,9 +48,12 @@ export default function TaskFormModal({ open, onClose, task = null, defaultDate 
   }, [open, task?.id, defaultDate, user?.id]);
 
   const assignees = useMemo(() => {
-    if (!isManager) return user ? [user] : [];
-    return users.filter((candidate) => candidate.is_active !== false && canAssignTo(candidate));
-  }, [isManager, users, user, canAssignTo]);
+    const list = Array.isArray(assignableUsers) ? [...assignableUsers] : [];
+    if (task?.assignee && !list.some((candidate) => Number(candidate.id) === Number(task.assignee_id))) {
+      list.unshift(task.assignee);
+    }
+    return list.filter((candidate) => candidate.is_active !== false);
+  }, [assignableUsers, task]);
 
   const change = (field) => (event) => {
     const value = event?.target ? event.target.value : event;
@@ -226,7 +228,7 @@ export default function TaskFormModal({ open, onClose, task = null, defaultDate 
 
         <div className="form-note form-grid__full">
           <Flag size={15} />
-          ثبت تسک برای اعضای دیگر تیم فقط توسط مدیران شاخه و مدیرعامل انجام می‌شود.
+          هر کاربر برای خودش تسک ثبت می‌کند؛ مدیران فقط برای زیرمجموعهٔ پایین‌تر و مدیرعامل برای همه می‌تواند تسک بسازد.
         </div>
       </form>
     </Modal>

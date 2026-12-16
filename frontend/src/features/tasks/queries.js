@@ -92,6 +92,17 @@ function useInvalidatingMutation(options) {
   });
 }
 
+export function useAssignableUsers(options = {}) {
+  return useQuery({
+    queryKey: ['tasks', 'assignable-users'],
+    queryFn: async () => {
+      const response = await tasksApi.assignableUsers();
+      return response.data;
+    },
+    ...options,
+  });
+}
+
 export function useCreateTask() {
   return useInvalidatingMutation({
     mutationFn: (payload) => tasksApi.create(payload),

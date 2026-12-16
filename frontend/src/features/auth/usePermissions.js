@@ -36,37 +36,29 @@ export function usePermissions() {
       case 'tickets.view':
         return canSee('tickets');
       case 'tickets.create':
-        return isAccountant && canSee('tickets');
+        return Boolean(user) && canSee('tickets');
+      case 'tickets.manageDomains':
+        return isOwner;
       default:
         return false;
     }
   };
 
   const canAssignTo = (targetUser) => {
-    if (!user || !targetUser) return false;
+    if (!user || !targetUser || targetUser.is_active === false) return false;
+    if (Number(targetUser.id) === Number(user.id)) return true;
     if (isOwner) return true;
     if (isSupervisor) {
-      if (targetUser.role === 'owner') return false;
-      return (
-        Number(targetUser.manager_id) === Number(user.id) ||
-        (targetUser.department_id && targetUser.department_id === user.department_id)
-      );
+      if (targetUser.role === 'owner' || targetUser.role === 'supervisor') return false;
+      return Number(targetUser.manager_id) === Number(user.id);
     }
-    return Number(targetUser.id) === Number(user.id);
+    return false;
   };
 
   const canDelegateTo = (targetUser) => {
     if (!user || !targetUser || targetUser.is_active === false) return false;
     if (Number(targetUser.id) === Number(user.id)) return false;
-    if (isOwner) return true;
-    if (targetUser.role === 'owner') return false;
-    if (isSupervisor) {
-      return (
-        Number(targetUser.manager_id) === Number(user.id) ||
-        (targetUser.department_id && targetUser.department_id === user.department_id)
-      );
-    }
-    return true;
+    return canAssignTo(targetUser);
   };
 
   return { user, role, isOwner, isSupervisor, isManager, isAccountant, sections, canSee, can, canAssignTo, canDelegateTo };

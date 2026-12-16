@@ -23,7 +23,7 @@ class User extends Authenticatable
     public const ROLES = [self::ROLE_OWNER, self::ROLE_SUPERVISOR, self::ROLE_EMPLOYEE];
 
     /** Sections a user can be granted access to (profile is always available). */
-    public const SECTIONS = ['dashboard', 'tasks', 'calendar', 'people', 'org', 'reports', 'tickets', 'users'];
+    public const SECTIONS = ['dashboard', 'tasks', 'calendar', 'daily_tasks', 'people', 'org', 'reports', 'tickets', 'users'];
 
     protected $fillable = [
         'name',
@@ -89,6 +89,11 @@ class User extends Authenticatable
         return $this->hasMany(DirectReportGrant::class)->latest('id');
     }
 
+    public function ticketDomains(): BelongsToMany
+    {
+        return $this->belongsToMany(TicketDomain::class, 'ticket_domain_users');
+    }
+
     public function assignedTasks(): HasMany
     {
         return $this->hasMany(Task::class, 'assignee_id');
@@ -122,6 +127,18 @@ class User extends Authenticatable
     public function isOwner(): bool
     {
         return $this->role === self::ROLE_OWNER;
+    }
+
+    /**
+     * Organizational hierarchy rank used for task assignment rules.
+     */
+    public function hierarchyLevel(): int
+    {
+        if ($this->isOwner()) {
+            return 100;
+        }
+
+        return $this->isManager() ? 50 : 10;
     }
 
     public function isSupervisor(): bool
@@ -197,10 +214,10 @@ class User extends Authenticatable
         }
 
         if ($this->isSupervisor()) {
-            return ['dashboard', 'tasks', 'calendar', 'people', 'org', 'reports', 'tickets'];
+            return ['dashboard', 'tasks', 'calendar', 'daily_tasks', 'people', 'org', 'reports', 'tickets'];
         }
 
-        return ['dashboard', 'tasks', 'calendar', 'org', 'reports', 'tickets'];
+        return ['dashboard', 'tasks', 'calendar', 'daily_tasks', 'org', 'reports', 'tickets'];
     }
 
     /**

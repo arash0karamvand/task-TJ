@@ -19,7 +19,11 @@ export const queryKeys = {
   report: (id) => ['report', id],
   reportSummaries: ['report-summaries'],
   reportSummary: (id) => ['report-summary', id],
-  tickets: ['tickets'],
+  tickets: (filters = {}) => ['tickets', filters],
+  ticketTargets: ['ticket-targets'],
+  ticketDomains: ['ticket-domains'],
+  dailyTasks: (params = {}) => ['daily-tasks', params],
+  dailyTaskTemplates: ['daily-task-templates'],
   ticket: (id) => ['ticket', id],
   notifications: ['notifications'],
 };

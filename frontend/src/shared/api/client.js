@@ -1,5 +1,5 @@
 // Default is same-origin /api (Docker/Nginx and Vite dev proxy).
-// On XAMPP under a sub-path it is built as /takhtjamshid/api.
+// It can be overridden at build time with VITE_API_BASE for sub-path deployments.
 export const API_BASE = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
 
 const TOKEN_KEY = 'tj_auth_token';

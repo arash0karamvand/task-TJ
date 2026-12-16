@@ -15,6 +15,7 @@ class DepartmentResource extends JsonResource
             'slug' => $this->slug,
             'description' => $this->description,
             'sort_order' => $this->sort_order,
+            'is_high_priority' => (bool) $this->is_high_priority,
             'users_count' => $this->when(isset($this->users_count), fn () => (int) $this->users_count),
             'open_tasks_count' => $this->when(isset($this->open_tasks_count), fn () => (int) $this->open_tasks_count),
             'users' => $this->whenLoaded('users', fn () => UserResource::collection($this->users)),

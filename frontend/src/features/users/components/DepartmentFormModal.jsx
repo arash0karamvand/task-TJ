@@ -15,6 +15,7 @@ function initialState(department) {
     slug: department?.slug ?? '',
     description: department?.description ?? '',
     sort_order: department?.sort_order ?? 0,
+    is_high_priority: Boolean(department?.is_high_priority),
   };
 }
 
@@ -50,6 +51,7 @@ export default function DepartmentFormModal({ open, onClose, department = null, 
       slug: form.slug.trim() || null,
       description: form.description.trim() || null,
       sort_order: Number(form.sort_order) || 0,
+      is_high_priority: Boolean(form.is_high_priority),
     };
 
     try {
@@ -130,6 +132,18 @@ export default function DepartmentFormModal({ open, onClose, department = null, 
             onChange={change('sort_order')}
           />
         </Field>
+
+        <label className="pick-option form-grid__full" style={{ cursor: 'pointer' }}>
+          <input
+            type="checkbox"
+            checked={form.is_high_priority}
+            onChange={(event) => setForm((current) => ({ ...current, is_high_priority: event.target.checked }))}
+          />
+          <span className="u-grow">
+            <strong>دپارتمان اولویت‌بالا برای مقصد تیکت</strong>
+            <small>ارسال تیکت به این دپارتمان فقط با تخصیص دامنهٔ تیکت مجاز است و در فرم تیکت با نشان اولویت‌بالا نمایش داده می‌شود.</small>
+          </span>
+        </label>
 
         <Field label="توضیحات" htmlFor="department-description" error={fieldErrors.description?.[0]} className="form-grid__full">
           <Textarea

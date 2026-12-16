@@ -7,6 +7,7 @@ export const tasksApi = {
   calendar: (params = {}) => api.get(`/tasks/calendar${toQuery(params)}`),
   delegated: () => api.get('/tasks/delegated'),
   trash: () => api.get('/tasks/trash'),
+  assignableUsers: () => api.get('/tasks/assignable-users'),
   get: (id) => api.get(`/tasks/${id}`),
   create: (payload) => api.post('/tasks', payload),
   update: (id, payload) => api.patch(`/tasks/${id}`, payload),

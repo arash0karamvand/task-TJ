@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, Inbox, ListTodo, Loader2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CalendarClock, Check, CheckCircle2, ClipboardList, Inbox, ListTodo, Loader2 } from 'lucide-react';
 
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePermissions } from '@/features/auth/usePermissions';
+import { useToast } from '@/shared/ui/Toast';
 import { useDashboard } from '@/features/dashboard/queries';
+import { useCompleteDailyOccurrence, useDailyTasks } from '@/features/dailyTasks/queries';
 import StatCard from '@/features/dashboard/components/StatCard';
 import TaskMiniRow from '@/features/dashboard/components/TaskMiniRow';
 import { roleLabel } from '@/entities/user/model';
@@ -49,8 +51,27 @@ function Panel({ icon: Icon, title, subtitle, onMore, to, children }) {
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const { isManager } = usePermissions();
+  const { isManager, canSee } = usePermissions();
+  const toast = useToast();
   const { data, isLoading, isError, error, refetch } = useDashboard();
+  const today = todayISO();
+  const { data: dailyResponse } = useDailyTasks(
+    { date: today, scope: 'mine' },
+    { enabled: canSee('daily_tasks') },
+  );
+  const completeDaily = useCompleteDailyOccurrence();
+  const dailyOccurrences = dailyResponse?.data ?? [];
+
+  const toggleDaily = async (occurrence) => {
+    try {
+      await completeDaily.mutateAsync({
+        id: occurrence.id,
+        payload: { status: occurrence.status === 'done' ? 'pending' : 'done' },
+      });
+    } catch (requestError) {
+      toast.error(requestError.message || 'تغییر وضعیت کار روزانه انجام نشد.');
+    }
+  };
 
   const stats = data?.stats ?? {};
   const tomorrow = data?.tomorrow ?? [];
@@ -164,6 +185,42 @@ export default function DashboardPage() {
                 />
               )}
             </Panel>
+            {canSee('daily_tasks') && (
+              <Panel
+                icon={ClipboardList}
+                title="کارهای روزانهٔ امروز"
+                subtitle="وظایف روزانهٔ ثبت‌شده برای شما"
+                to="/daily-tasks"
+              >
+                {dailyOccurrences.length > 0 ? (
+                  <div className="daily-dashboard-list">
+                    {dailyOccurrences.map((occurrence) => (
+                      <div key={occurrence.id} className={`daily-occurrence ${occurrence.status === 'done' ? 'is-done' : ''}`}>
+                        <button
+                          type="button"
+                          className="daily-check"
+                          onClick={() => toggleDaily(occurrence)}
+                          disabled={completeDaily.isPending}
+                          title={occurrence.status === 'done' ? 'بازگردانی به در انتظار' : 'انجام شد'}
+                        >
+                          {occurrence.status === 'done' ? <Check size={13} /> : null}
+                        </button>
+                        <span className="daily-occurrence__name">{occurrence.template?.title ?? 'کار روزانه'}</span>
+                        {occurrence.template?.department?.name && (
+                          <small className="u-dim">{occurrence.template.department.name}</small>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    icon={ClipboardList}
+                    title="کار روزانه‌ای برای امروز ندارید"
+                    text="کارهای تکرارشوندهٔ تعریف‌شده در صفحهٔ «کارهای روزانه» اینجا نمایش داده می‌شوند."
+                  />
+                )}
+              </Panel>
+            )}
           </div>
         </>
       )}

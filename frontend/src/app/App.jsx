@@ -12,6 +12,7 @@ const ReportsPage = lazy(() => import('@/pages/ReportsPage'));
 const PeoplePage = lazy(() => import('@/pages/PeoplePage'));
 const OrgPage = lazy(() => import('@/pages/OrgPage'));
 const TicketsPage = lazy(() => import('@/pages/TicketsPage'));
+const DailyTasksPage = lazy(() => import('@/pages/DailyTasksPage'));
 const UsersPage = lazy(() => import('@/pages/UsersPage'));
 const ProfilePage = lazy(() => import('@/pages/ProfilePage'));
 
@@ -65,6 +66,14 @@ export default function App() {
             element={
               <RequireSection section="tickets">
                 <TicketsPage />
+              </RequireSection>
+            }
+          />
+          <Route
+            path="daily-tasks"
+            element={
+              <RequireSection section="daily_tasks">
+                <DailyTasksPage />
               </RequireSection>
             }
           />

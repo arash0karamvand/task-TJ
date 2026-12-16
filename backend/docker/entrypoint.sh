@@ -78,12 +78,13 @@ if [ "$DB_CONNECTION" != "sqlite" ]; then
     log "Database is ready."
 fi
 
-# 4) Migrations + optional seeding on an empty database only
+# 4) Migrations + production base / optional demo seeding
 if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
     log "Running database migrations ..."
     php artisan migrate --force
 
     if [ "${AUTO_SEED:-false}" = "true" ]; then
+        # Explicit opt-in only (testing/demo environments)
         users="$(php -r '
             require "vendor/autoload.php";
             $app = require "bootstrap/app.php";
@@ -92,11 +93,27 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
         ' 2>/dev/null | tr -d "[:space:]" || true)"
 
         if [ "${users:-0}" = "0" ]; then
-            log "Empty database detected; seeding demo data ..."
+            log "AUTO_SEED=true and database is empty; seeding demo data ..."
             php artisan db:seed --force
         else
-            log "Database already contains users; skipping seed."
+            log "Database already contains users; skipping demo seed."
         fi
+    elif [ -n "${INITIAL_OWNER_EMAIL:-}" ] && [ -n "${INITIAL_OWNER_PASSWORD:-}" ]; then
+        owners="$(php -r '
+            require "vendor/autoload.php";
+            $app = require "bootstrap/app.php";
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            echo App\Models\User::where("role", "owner")->count();
+        ' 2>/dev/null | tr -d "[:space:]" || true)"
+
+        if [ "${owners:-0}" = "0" ]; then
+            log "Initializing production base (roles, departments, owner account) ..."
+            INITIAL_OWNER_NAME="${INITIAL_OWNER_NAME:-مدیرعامل}" php artisan app:init-production --no-interaction
+        else
+            log "Production owner already exists; skipping initial setup."
+        fi
+    else
+        log "No INITIAL_OWNER_* provided; skipping production initialization."
     fi
 fi
 

@@ -14,7 +14,7 @@ const queryClient = new QueryClient({
   },
 });
 
-// When the app is served from a sub-path (e.g. /takhtjamshid/ on XAMPP),
+// When the app is served from a sub-path,
 // Vite injects BASE_URL and React Router needs the same basename.
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 

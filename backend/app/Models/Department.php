@@ -15,7 +15,16 @@ class Department extends Model
         'slug',
         'description',
         'sort_order',
+        'is_high_priority',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_high_priority' => 'boolean',
+            'sort_order' => 'integer',
+        ];
+    }
 
     public function users(): HasMany
     {

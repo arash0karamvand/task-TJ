@@ -27,24 +27,39 @@ class TaskPolicy
     }
 
     /**
-     * ارجاع تسک: مالک به همه؛ مدیر فقط به شاخهٔ خودش؛ کارمند فقط به خودش.
+     * ارجاع تسک بر اساس سلسله‌مراتب سازمانی:
+     * - هر کاربر می‌تواند به خودش تسک بدهد.
+     * - مدیرعامل به همه.
+     * - مدیر فقط به زیرمجموعهٔ خودش که سطح پایین‌تری دارند (نه بالادست و نه هم‌رده).
+     * - کارمند فقط به خودش.
      */
     public function assignTo(User $user, User $assignee): bool
     {
+        if (! $assignee->is_active || $assignee->isOffboarded()) {
+            return false;
+        }
+
+        if ((int) $user->id === (int) $assignee->id) {
+            return true;
+        }
+
         if ($user->isOwner()) {
             return true;
         }
 
-        if ($user->isSupervisor()) {
-            if ($assignee->role === User::ROLE_OWNER) {
+        if ($user->isManager()) {
+            if ($assignee->isOwner()) {
                 return false;
             }
 
-            return in_array((int) $assignee->id, $user->subtreeIds(), true)
-                || ($user->department_id !== null && $assignee->department_id === $user->department_id);
+            if ($assignee->hierarchyLevel() >= $user->hierarchyLevel()) {
+                return false;
+            }
+
+            return in_array((int) $assignee->id, $user->subtreeIds(), true);
         }
 
-        return (int) $assignee->id === (int) $user->id;
+        return false;
     }
 
     public function update(User $user, Task $task): bool
@@ -99,24 +114,11 @@ class TaskPolicy
 
     public function delegateTo(User $actor, User $target): bool
     {
-        if (! $target->is_active || (int) $target->id === (int) $actor->id) {
+        if ((int) $target->id === (int) $actor->id) {
             return false;
         }
 
-        if ($actor->isOwner()) {
-            return true;
-        }
-
-        if ($target->isOwner()) {
-            return false;
-        }
-
-        if ($actor->isSupervisor()) {
-            return in_array((int) $target->id, $actor->subtreeIds(), true)
-                || ($actor->department_id !== null && $target->department_id === $actor->department_id);
-        }
-
-        return true;
+        return $this->assignTo($actor, $target);
     }
 
     public function share(User $user, Task $task): bool

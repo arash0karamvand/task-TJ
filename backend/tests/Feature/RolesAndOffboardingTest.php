@@ -87,7 +87,7 @@ class RolesAndOffboardingTest extends TestCase
         $this->assertCount(3, $user->roles);
         $this->assertTrue($response->json('data.can_create_tickets'));
         $this->assertEqualsCanonicalizing(
-            ['dashboard', 'tasks', 'calendar', 'org', 'reports', 'tickets'],
+            ['dashboard', 'tasks', 'calendar', 'daily_tasks', 'org', 'reports', 'tickets'],
             $response->json('data.sections'),
         );
         $this->assertSame(User::ROLE_EMPLOYEE, $response->json('data.role'));
@@ -225,10 +225,10 @@ class RolesAndOffboardingTest extends TestCase
         Sanctum::actingAs($this->owner);
         $this->patchJson("/api/users/{$accountant->id}", [
             'role_ids' => [$this->roleId(Role::EMPLOYEE_SLUG)],
-        ])->assertOk()->assertJsonPath('data.can_create_tickets', false);
+        ])->assertOk()->assertJsonPath('data.can_create_tickets', true);
 
         $accountant->refresh();
-        $this->assertFalse($accountant->canCreateTickets());
+        $this->assertTrue($accountant->canCreateTickets());
         $this->assertDatabaseHas('reports', ['id' => $reportId, 'author_id' => $accountant->id]);
 
         $archive = $this->getJson("/api/users/{$accountant->id}/archive")->assertOk();

@@ -1,4 +1,4 @@
-export const ALL_SECTIONS = ['dashboard', 'tasks', 'calendar', 'people', 'org', 'reports', 'tickets', 'users'];
+export const ALL_SECTIONS = ['dashboard', 'tasks', 'calendar', 'daily_tasks', 'people', 'org', 'reports', 'tickets', 'users'];
 
 export function sectionsOf(user) {
   if (!user) return [];
@@ -18,6 +18,7 @@ export const SECTION_ROUTES = [
   { section: 'dashboard', path: '/' },
   { section: 'tasks', path: '/tasks' },
   { section: 'calendar', path: '/calendar' },
+  { section: 'daily_tasks', path: '/daily-tasks' },
   { section: 'reports', path: '/reports' },
   { section: 'people', path: '/people' },
   { section: 'org', path: '/org' },

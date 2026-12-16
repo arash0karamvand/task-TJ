@@ -27,6 +27,7 @@ class DepartmentRequest extends FormRequest
             ],
             'description' => ['nullable', 'string', 'max:255'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'is_high_priority' => ['nullable', 'boolean'],
         ];
     }
 }

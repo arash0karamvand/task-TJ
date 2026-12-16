@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   CalendarDays,
   CalendarRange,
+  ClipboardList,
   FileText,
   Landmark,
   LayoutDashboard,
@@ -32,6 +33,7 @@ const NAV_GROUPS = [
       { to: '/', label: 'داشبورد', shortLabel: 'داشبورد', icon: LayoutDashboard, end: true, section: 'dashboard', subtitle: 'نمای کلی کارها و اولویت‌ها' },
       { to: '/tasks', label: 'تسک‌ها', shortLabel: 'تسک‌ها', icon: ListChecks, section: 'tasks', subtitle: 'مدیریت و پیگیری تسک‌های سازمان' },
       { to: '/calendar', label: 'تقویم', shortLabel: 'تقویم', icon: CalendarDays, section: 'calendar', subtitle: 'نمای ماهانهٔ شمسی و میلادی' },
+      { to: '/daily-tasks', label: 'کارهای روزانه', shortLabel: 'روزانه', icon: ClipboardList, section: 'daily_tasks', subtitle: 'جدول کارهای تکرارشونده و روزانه' },
       { to: '/reports', label: 'گزارش‌ها', shortLabel: 'گزارش‌ها', icon: FileText, section: 'reports', subtitle: 'ارسال گزارش و خلاصهٔ مدیران' },
     ],
   },
@@ -50,7 +52,7 @@ const NAV_GROUPS = [
   },
 ];
 
-const QUICK_ORDER = ['/', '/tasks', '/calendar', '/reports', '/people', '/org', '/tickets'];
+const QUICK_ORDER = ['/', '/tasks', '/calendar', '/daily-tasks', '/reports', '/people', '/org', '/tickets'];
 
 const matchesPath = (item, pathname) =>
   item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`);

@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 
 import { usePermissions } from '@/features/auth/usePermissions';
-import { useUserOptions } from '@/features/users/queries';
 import { STATUS_LIST, priorityMeta, statusMeta } from '@/entities/task/model';
 import { roleLabel } from '@/entities/user/model';
 import { formatDualDate, formatMoment, formatTime } from '@/shared/lib/date';
@@ -38,6 +37,7 @@ import Textarea from '@/shared/ui/Textarea';
 import { tasksApi } from '../api';
 import {
   useAddComment,
+  useAssignableUsers,
   useDelegateTask,
   useDeleteAttachment,
   useDeleteComment,
@@ -69,7 +69,7 @@ function MetaItem({ icon: Icon, label, children }) {
 
 export default function TaskDetailDrawer({ taskId, open, onClose, onEdit }) {
   const toast = useToast();
-  const { user, canDelegateTo } = usePermissions();
+  const { user } = usePermissions();
   const { data: task, isLoading, isError, error } = useTask(taskId);
   const { data: comments = [] } = useTaskComments(taskId, open);
   const { data: attachments = [] } = useTaskAttachments(taskId, open);
@@ -83,7 +83,7 @@ export default function TaskDetailDrawer({ taskId, open, onClose, onEdit }) {
   const delegateTask = useDelegateTask();
   const shareTask = useShareTask();
   const unshareTask = useUnshareTask();
-  const { data: userOptions = [] } = useUserOptions({ enabled: open && Boolean(taskId) });
+  const { data: userOptions = [] } = useAssignableUsers({ enabled: open && Boolean(taskId) });
 
   const [commentBody, setCommentBody] = useState('');
   const [downloadingId, setDownloadingId] = useState(null);
@@ -526,8 +526,7 @@ export default function TaskDetailDrawer({ taskId, open, onClose, onEdit }) {
               {userOptions
                 .filter((candidate) => candidate.is_active !== false
                   && Number(candidate.id) !== Number(user?.id)
-                  && Number(candidate.id) !== Number(task?.assignee_id)
-                  && canDelegateTo(candidate))
+                  && Number(candidate.id) !== Number(task?.assignee_id))
                 .map((candidate) => (
                   <option key={candidate.id} value={candidate.id}>
                     {candidate.name} — {candidate.job_title || candidate.role_label}

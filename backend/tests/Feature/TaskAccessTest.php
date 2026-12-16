@@ -40,18 +40,22 @@ class TaskAccessTest extends TestCase
 
         $this->supervisor = User::factory()->supervisor()->create([
             'department_id' => $this->salesDepartment->id,
+            'manager_id' => $this->owner->id,
         ]);
 
         $this->salesEmployee = User::factory()->employee()->create([
             'department_id' => $this->salesDepartment->id,
+            'manager_id' => $this->supervisor->id,
         ]);
 
         $this->salesColleague = User::factory()->employee()->create([
             'department_id' => $this->salesDepartment->id,
+            'manager_id' => $this->supervisor->id,
         ]);
 
         $this->warehouseEmployee = User::factory()->employee()->create([
             'department_id' => $this->warehouseDepartment->id,
+            'manager_id' => $this->owner->id,
         ]);
     }
 

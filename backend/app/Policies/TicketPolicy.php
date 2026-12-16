@@ -9,8 +9,10 @@ class TicketPolicy
 {
     public function create(User $user): bool
     {
-        // Every active user can open a ticket to any section or person.
-        return true;
+        // Every active, non-offboarded user with access to the tickets module can open a ticket.
+        return $user->is_active
+            && ! $user->isOffboarded()
+            && ($user->isOwner() || $user->canSeeSection('tickets'));
     }
 
     public function view(User $user, Ticket $ticket): bool
@@ -32,8 +34,28 @@ class TicketPolicy
         return $this->view($user, $ticket);
     }
 
+    public function pass(User $user, Ticket $ticket): bool
+    {
+        // Any viewer can pass the ticket forward at any stage (even when closed; passing reopens it).
+        return $this->view($user, $ticket);
+    }
+
+    public function changeStatus(User $user, Ticket $ticket): bool
+    {
+        if ($user->isOwner() || (int) $ticket->creator_id === (int) $user->id) {
+            return true;
+        }
+
+        return $ticket->recipients()->where('user_id', $user->id)->exists();
+    }
+
     public function close(User $user, Ticket $ticket): bool
     {
         return $user->isOwner() || (int) $ticket->creator_id === (int) $user->id;
+    }
+
+    public function manageDomains(User $user): bool
+    {
+        return $user->isOwner();
     }
 }

@@ -1,74 +1,84 @@
-# راهنمای استقرار تولیدی — سامانهٔ مدیریت تسک تخت جمشید
+# راهنمای استقرار تولیدی با Docker (Linux / Nginx / MySQL)
 
-این سند استقرار سامانه با Docker Compose روی سرور لینوکسی (یا هر میزبان دارای Docker) را به‌صورت گام‌به‌گام توضیح می‌دهد.
+این سند استقرار سامانهٔ مدیریت تسک تخت جمشید با **Docker Compose** روی سرور لینوکسی را توضیح می‌دهد. برای نصب خودکار و یک‌مرحله‌ای روی Ubuntu 24.04 از اسکریپت `scripts/linux/install-all.sh` و راهنمای کامل [`LINUX.md`](LINUX.md) استفاده کنید؛ این سند مرجع معماری، اجرای دستی و عملیات روزمره است.
 
-> اگر می‌خواهید سامانه را روی XAMPP (Apache + MySQL/MariaDB + PHP) اجرا کنید، از راهنمای [`XAMPP.md`](XAMPP.md) استفاده کنید؛ اسکریپت `scripts/deploy-xampp.sh` این کار را به‌صورت خودکار انجام می‌دهد.
-
-## ۱. معماری استقرار
+## ۱. معماری
 
 ```
-کاربر ──HTTPS/HTTP──▶ web (Nginx :80)
-                        ├── /            → فایل‌های استاتیک SPA (React build)
-                        ├── /assets/*    → کش یک‌ساله (immutable)
-                        ├── /healthz     → بررسی سلامت Nginx
+کاربر ──HTTPS 443──▶ web (Nginx container)
+                        ├── / , /assets/*  → SPA بیلدشده (React)
+                        ├── /healthz       → بررسی سلامت Nginx
+                        ├── /up            → بررسی سلامت Laravel
                         └── /api/* ──FastCGI──▶ app (PHP-FPM 8.4 :9000)
                                                     └──▶ db (MySQL 8.4 :3306)
 ```
 
 | سرویس | ایمیج | توضیح |
 | --- | --- | --- |
-| `web` | `takhtjamshid-web` (Nginx) | SPA ساخته‌شده + پروکسی `/api` به PHP-FPM؛ تنها سرویسی که پورتش به بیرون باز است |
-| `app` | `takhtjamshid-app` (PHP-FPM 8.4) | Laravel 12؛ در شروع، مهاجرت‌ها، درج اولیه و کش‌ها را اجرا می‌کند |
-| `db` | `mysql:8.4` | پایگاه‌داده با کاراکترست `utf8mb4`؛ پورت آن به بیرون منتشر نمی‌شود |
+| `web` | `takhtjamshid-web` (Nginx) | SPA + پروکسی `/api` و `/up` به PHP-FPM؛ تنها سرویس دارای پورت منتشرشده (۸۰ و ۴۴۳) |
+| `app` | `takhtjamshid-app` (PHP-FPM 8.4) | Laravel 12؛ در شروع، مهاجرت‌ها، راه‌اندازی اولیهٔ تولیدی و کش‌ها را اجرا می‌کند |
+| `db` | `mysql:8.4` | MySQL 8.4 با `utf8mb4_unicode_ci`؛ پورت آن به بیرون منتشر نمی‌شود |
 
 **حجم‌های ماندگار (Volumes):**
 
 | حجم | مسیر در کانتینر | محتوا |
 | --- | --- | --- |
 | `takhtjamshid_mysql_data` | `/var/lib/mysql` | داده‌های پایگاه‌داده |
-| `takhtjamshid_app_storage` | `/var/www/html/storage/app` | فایل‌های پیوست تسک‌ها |
-| `takhtjamshid_app_logs` | `/var/www/html/storage/logs` | لاگ‌های Laravel (در حالت پیش‌فرض روی stderr هم می‌آید) |
-| `takhtjamshid_app_keys` | `/var/www/keys` | کلید `APP_KEY` تولیدشده (اگر در `.env` خالی باشد) |
+| `takhtjamshid_app_storage` | `/var/www/html/storage/app` | فایل‌های پیوست |
+| `takhtjamshid_app_logs` | `/var/www/html/storage/logs` | لاگ‌های Laravel |
+| `takhtjamshid_app_keys` | `/var/www/keys` | کلید `APP_KEY` در صورت خالی بودن در `.env` |
 
 ## ۲. پیش‌نیازها
 
-- سرور با Docker Engine نسخهٔ ۲۴ یا بالاتر و افزونهٔ Docker Compose نسخهٔ ۲
-- حداقل ۱ گیگابایت رم (پیشنهادی: ۲ گیگابایت)
-- پورت آزاد (پیش‌فرض `8080`) یا دامنه با پروکسی معکوس TLS
-- دسترسی شبکه به رجیستری‌های Docker (`docker.io`, `registry.npmjs.org`, `hub.docker.com`) هنگام بیلد
-
-بررسی نصب:
+- Docker Engine 24+ و افزونهٔ Docker Compose v2
+- حداقل ۲ گیگابایت رم (پیشنهادی ۴ گیگابایت)
+- پورت‌های آزاد ۸۰ و ۴۴۳ (یا تغییر `HTTP_PORT`/`HTTPS_PORT`)
+- دسترسی شبکه به `download.docker.com` (در صورت نصب)، Docker Hub، npm و Packagist هنگام بیلد
 
 ```bash
 docker --version
 docker compose version
 ```
 
-## ۳. استقرار گام‌به‌گام
+## ۳. استقرار دستی
+
+ساده‌ترین روش، اجرای نصب‌کننده است (بخش [`LINUX.md`](LINUX.md)):
 
 ```bash
-# ۱) قرار دادن کد پروژه روی سرور (مثلاً /opt/takhtjamshid)
-cd /opt/takhtjamshid
-
-# ۲) ساخت فایل محیطی استقرار
-cp .env.example .env
-
-# ۳) ویرایش .env
-#    - MYSQL_PASSWORD و MYSQL_ROOT_PASSWORD را به رمزهای قوی تغییر دهید
-#    - APP_URL را روی آدرس واقعی سامانه بگذارید (مثلاً https://tasks.example.ir)
-#    - APP_KEY را می‌توانید خالی بگذارید تا خودکار ساخته شود
-#    - برای محیط واقعی بدون دادهٔ نمونه: AUTO_SEED=false
-nano .env
-
-# ۴) ساخت ایمیج‌ها و اجرا
-docker compose up -d --build
-
-# ۵) بررسی وضعیت و سلامت
-docker compose ps
-curl -fsS http://127.0.0.1:8080/healthz   # باید ok برگرداند
+sudo bash scripts/linux/install-all.sh \
+  --hostname <SERVER-IP> \
+  --owner-email <OWNER-EMAIL> \
+  --owner-password '<STRONG-PASSWORD>'
 ```
 
-سامانه روی `http://<آدرس-سرور>:<APP_PORT>` در دسترس است.
+### اجرای دستی گام‌به‌گام
+
+```bash
+cd /opt/takhtjamshid
+
+# ۱) ساخت فایل محیطی (نمونه را کپی و مقادیر را پر کنید)
+cp .env.example .env
+chmod 600 .env
+# حداقل این مقادیر را تنظیم کنید:
+#   APP_URL=https://<SERVER-IP> یا http://<SERVER-IP>
+#   MYSQL_PASSWORD / MYSQL_ROOT_PASSWORD (رمزهای قوی)
+#   INITIAL_OWNER_EMAIL / INITIAL_OWNER_PASSWORD (مدیرعامل اولیه)
+#   NGINX_CONF=default.conf (HTTPS) یا http.conf (HTTP-only)
+#   AUTO_SEED=false
+
+# ۲) ساخت گواهی self-signed (در صورت استفاده از HTTPS)
+bash scripts/linux/setup-https.sh --hostname <SERVER-IP>   # یا ساخت دستی در certs/
+
+# ۳) بیلد و اجرا
+docker compose --env-file .env up -d --build
+
+# ۴) بررسی وضعیت و سلامت
+docker compose --env-file .env ps
+curl -kfsS https://127.0.0.1/healthz      # باید ok برگرداند (یا http://... در حالت HTTP-only)
+curl -kfsS -o /dev/null -w '%{http_code}\n' https://127.0.0.1/up   # باید 200 باشد
+```
+
+سامانه روی `APP_URL` (پیش‌فرض `https://<SERVER-IP>/`) در دسترس است.
 
 ### چه چیزی در شروع کانتینر `app` اجرا می‌شود؟
 
@@ -78,165 +88,136 @@ curl -fsS http://127.0.0.1:8080/healthz   # باید ok برگرداند
 2. اگر `APP_KEY` خالی باشد، کلیدی می‌سازد و در حجم `app_keys` نگه می‌دارد (در بازاستارت‌ها پایدار می‌ماند).
 3. تا آماده شدن MySQL صبر می‌کند (حداکثر ۱۲۰ ثانیه).
 4. در صورت `RUN_MIGRATIONS=true` دستور `php artisan migrate --force` را اجرا می‌کند.
-5. اگر `AUTO_SEED=true` باشد و جدول `users` خالی باشد، `php artisan db:seed --force` را اجرا می‌کند. **روی پایگاه‌دادهٔ دارای کاربر، بذرکاری انجام نمی‌شود** تا رمزهای تغییریافته بازنویسی نشوند.
+5. اگر `AUTO_SEED=true` باشد و جدول `users` خالی باشد، سیدر دمو را اجرا می‌کند (**پیش‌فرض `false` و در تولید هرگز فعال نکنید**). در غیر این صورت اگر `INITIAL_OWNER_EMAIL` و `INITIAL_OWNER_PASSWORD` تنظیم شده باشند و هنوز مدیرعامل وجود نداشته باشد، دستور `php artisan app:init-production` اجرا می‌شود که فقط نقش‌های سیستمی، دپارتمان‌ها و **تک حساب مدیرعامل** را می‌سازد.
 6. با `php artisan optimize` کش کانفیگ، رویدادها، مسیرها و ویوها را می‌سازد.
 7. PHP-FPM را اجرا می‌کند.
 
+> **مدیرعامل:** تنها یک حساب با نقش `owner` وجود دارد و از طریق API ساخته نمی‌شود. راه‌اندازی تولیدی آن را خودکار (با `INITIAL_OWNER_*`) یا با اجرای دستی دستور زیر روی پایگاه‌دادهٔ خالی انجام دهید:
+> ```bash
+> docker compose --env-file .env exec app php artisan app:init-production \
+>   --name "مدیرعامل" --email <OWNER-EMAIL> --password '<STRONG-PASSWORD>'
+> ```
+
 ### اولین ورود
 
-- اگر `AUTO_SEED=true` بوده و پایگاه‌داده خالی بوده باشد، حساب‌های نمونهٔ موجود در `README.md` با رمز `password` ساخته شده‌اند.
-- بلافاصله پس از ورود با حساب مدیر مجموعه (`owner@takhtjamshid.ir`):
-  - رمز حساب خود را از صفحهٔ «پروفایل» تغییر دهید.
-  - رمز یا وضعیت سایر حساب‌های نمونه را از «کاربران و دپارتمان‌ها» اصلاح یا آن‌ها را غیرفعال کنید.
-- برای محیط واقعی توصیه می‌شود `AUTO_SEED=false` بماند و کاربران واقعی از پنل مدیریت ساخته شوند. (توجه: تنها نقش «مدیر مجموعه» از طریق API ساختنی نیست؛ برای ساخت حساب مدیر مجموعه در پایگاه‌دادهٔ خالی، یا یک‌بار `docker compose exec app php artisan db:seed --force` را اجرا کنید و سپس حساب‌های نمونه را حذف/تغییر دهید، یا از `AUTO_SEED=true` فقط در نخستین اجرا استفاده کنید و بعد آن را `false` کنید.)
+- با ایمیل و رمزی که به‌عنوان مدیرعامل داده‌اید وارد شوید و رمز را از «پروفایل» تغییر دهید.
+- سایر کاربران واقعی از صفحهٔ «کاربران و دپارتمان‌ها» ساخته می‌شوند.
+- حساب‌های نمونهٔ دمو فقط در نسخهٔ آرشیو/تستی (`archive/demo-version/`) یا پس از اجرای دستی `db:seed --force` وجود دارند (رمز `password`).
 
 ## ۴. عملیات روزمره
 
 ```bash
-# مشاهدهٔ وضعیت و سلامت
-docker compose ps
-docker compose logs -f app
-docker compose logs -f web
-docker compose logs -f db
+cd /opt/takhtjamshid
+
+# وضعیت و سلامت
+docker compose --env-file .env ps
+
+# لاگ‌ها (LOG_CHANNEL=daily؛ فایل‌ها در حجم app_logs و خروجی stderr هم دارد)
+docker compose --env-file .env logs -f app
+docker compose --env-file .env logs -f web
+docker compose --env-file .env logs -f db
 
 # بازراه‌اندازی
-docker compose restart
+docker compose --env-file .env restart
 
 # توقف (داده‌ها حفظ می‌شوند)
-docker compose down
+docker compose --env-file .env down
 
-# توقف و حذف داده‌ها — هشدار: پایگاه‌داده و پیوست‌ها پاک می‌شوند
-docker compose down -v
+# توقف و حذف داده‌ها — هشدار: دیتابیس و پیوست‌ها پاک می‌شوند
+# docker compose --env-file .env down -v
 
-# اجرای دستورات Artisan در کانتینر برنامه
-docker compose exec app php artisan about
-docker compose exec app php artisan migrate:status
-docker compose exec app php artisan db:seed --force
+# دستورات Artisan
+docker compose --env-file .env exec app php artisan about
+docker compose --env-file .env exec app php artisan migrate:status
+docker compose --env-file .env exec app php artisan optimize
+
+# سیدر دمو (فقط محیط تستی)
+docker compose --env-file .env exec -T app php artisan db:seed --force
+
+# بررسی کانفیگ
+docker compose --env-file .env config
+docker compose --env-file .env exec web nginx -t
 ```
 
-> پس از تغییر متغیرهای `.env`، کانتینرها را با `docker compose up -d` بازسازی/بازآفرینی کنید تا مقادیر جدید اعمال شوند.
+> پس از تغییر متغیرهای `.env`، دستور `docker compose --env-file .env up -d` را اجرا کنید تا کانتینرها با مقادیر جدید بازآفرینی شوند.
 
-### پشتیبان‌گیری
+## ۵. HTTPS
+
+- **حالت پیش‌فرض (توصیه‌شده):** گواهی self-signed در `certs/takhtjamshid.crt` و `.key` (توسط `install-all.sh` یا `scripts/linux/setup-https.sh` ساخته می‌شود)، کانفیگ `frontend/nginx/default.conf`، پورت ۸۰ فقط ریدایرکت به ۴۴۳ (به‌جز `/healthz`).
+- **گواهی معتبر سازمانی/CA:**
+  ```bash
+  sudo bash scripts/linux/setup-https.sh --cert /path/fullchain.crt --key /path/privkey.key
+  ```
+- **HTTP-only (بدون TLS):** در `.env` مقدار `NGINX_CONF=http.conf` و `APP_URL=http://<SERVER-IP>` یا اجرای `sudo bash scripts/linux/setup-https.sh --disable`.
+- در حالت HTTPS، Nginx پارامتر `HTTPS=on` را به PHP-FPM می‌دهد تا Laravel آدرس‌ها و کوکی‌ها را امن تولید کند.
+
+## ۶. پشتیبان‌گیری و بازیابی
+
+پشتیبان‌گیری خودکار با اسکریپت:
 
 ```bash
-# ۱) پایگاه‌داده (خروجی فشرده در پوشهٔ backups)
-mkdir -p backups
-docker compose exec -T db sh -c 'exec mysqldump -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" --single-transaction --default-character-set=utf8mb4 "$MYSQL_DATABASE"' \
-  | gzip > "backups/db-$(date +%F-%H%M).sql.gz"
-
-# ۲) فایل‌های پیوست
-docker run --rm \
-  -v takhtjamshid_app_storage:/data:ro \
-  -v "$PWD/backups":/backup \
-  alpine tar czf "/backup/storage-$(date +%F-%H%M).tar.gz" -C /data .
+sudo bash scripts/linux/backup-linux.sh             # اجرای دستی
+sudo bash scripts/linux/backup-linux.sh --schedule  # ثبت cron روزانه 03:00
 ```
 
-پیشنهاد می‌شود این دو دستور در یک cron روزانه (مثلاً ساعت ۲ بامداد) اجرا و نسخه‌ها به محل دیگری منتقل شوند.
+خروجی‌ها در `/var/backups/takhtjamshid/`: `db-*.sql.gz`، `storage-*.tar.gz` و `env-*.bak` (نگهداری پیش‌فرض ۱۴ روز).
+
+معادل دستی:
+
+```bash
+mkdir -p backups && chmod 700 backups
+TS=$(date +%Y%m%d-%H%M%S)
+docker compose --env-file .env exec -T db sh -c \
+  'export MYSQL_PWD="$MYSQL_PASSWORD"; exec mysqldump -u"$MYSQL_USER" --single-transaction --quick --routines --triggers --no-tablespaces --default-character-set=utf8mb4 "$MYSQL_DATABASE"' \
+  | gzip -9 > "backups/db-${TS}.sql.gz"
+docker compose --env-file .env exec -T app tar czf - -C /var/www/html/storage/app . > "backups/storage-${TS}.tar.gz"
+```
 
 ### بازیابی
 
 ```bash
-# پایگاه‌داده
-gunzip -c backups/db-YYYY-MM-DD-HHMM.sql.gz | \
-  docker compose exec -T db sh -c 'exec mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"'
-
-# پیوست‌ها
-docker run --rm \
-  -v takhtjamshid_app_storage:/data \
-  -v "$PWD/backups":/backup:ro \
-  alpine sh -c 'cd /data && tar xzf /backup/storage-YYYY-MM-DD-HHMM.tar.gz'
-
-docker compose restart app
+TS=YYYYMMDD-HHMMSS
+gunzip -c "backups/db-${TS}.sql.gz" | docker compose --env-file .env exec -T db sh -c \
+  'export MYSQL_PWD="$MYSQL_PASSWORD"; exec mysql -u"$MYSQL_USER" "$MYSQL_DATABASE"'
+cat "backups/storage-${TS}.tar.gz" | docker compose --env-file .env exec -T app tar xzf - -C /var/www/html/storage/app
+docker compose --env-file .env restart app web
 ```
 
-## ۵. به‌روزرسانی نسخه
+## ۷. به‌روزرسانی نسخه
 
 ```bash
-# دریافت کد جدید (یا جایگزینی پوشهٔ پروژه)
-git pull        # در صورت استفاده از مخزن Git
-
-# بیلد مجدد ایمیج‌ها و بازآفرینی کانتینرها
-docker compose up -d --build
-
-# پیگیری لاگ‌ها تا پایان مهاجرت‌ها
-docker compose logs -f app
+# استخراج بستهٔ جدید روی همان پوشه (فایل .env و certs و حجم‌های داده حفظ می‌شوند)
+sudo tar -xzf /root/takhtjamshid-linux.tar.gz -C /opt/takhtjamshid
+cd /opt/takhtjamshid
+sudo bash scripts/linux/deploy-linux.sh --backup
 ```
 
-- مهاجرت‌های جدید به‌صورت خودکار در شروع کانتینر `app` اجرا می‌شوند.
-- داده‌های پایگاه‌داده و پیوست‌ها در حجم‌ها باقی می‌مانند.
-- برای پاک‌سازی کامل کش بیلد: `docker compose build --no-cache && docker compose up -d`.
+- مهاجرت‌های جدید هنگام شروع کانتینر `app` (و به‌صورت صریح در `deploy-linux.sh`) اجرا می‌شوند.
+- داده‌های دیتابیس و پیوست‌ها در حجم‌ها باقی می‌مانند.
+- برای بیلد کامل بدون کش: `docker compose --env-file .env build --no-cache && docker compose --env-file .env up -d`.
 
-## ۶. قرار گرفتن پشت HTTPS (پیشنهادی برای محیط واقعی)
-
-پورت `web` را فقط روی `127.0.0.1` منتشر کنید و یک پروکسی معکوس با TLS (مثلاً Caddy یا Nginx میزبان) جلوی آن بگذارید:
-
-```yaml
-# در docker-compose.yml (یا فایل override)
-services:
-  web:
-    ports:
-      - "127.0.0.1:8080:80"
-```
-
-نمونهٔ Caddy:
-
-```
-tasks.example.ir {
-    reverse_proxy 127.0.0.1:8080
-}
-```
-
-نمونهٔ Nginx میزبان:
-
-```nginx
-server {
-    listen 443 ssl http2;
-    server_name tasks.example.ir;
-
-    ssl_certificate     /etc/letsencrypt/live/tasks.example.ir/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/tasks.example.ir/privkey.pem;
-
-    client_max_body_size 12m;
-
-    location / {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 120s;
-    }
-}
-```
-
-در این حالت `APP_URL` را روی `https://tasks.example.ir` تنظیم و `APP_PORT` را روی `8080` (یا پورت داخلی دلخواه) نگه دارید.
-
-## ۷. عیب‌یابی
+## ۸. عیب‌یابی
 
 | نشانه | بررسی / راه‌حل |
 | --- | --- |
-| `web` بالا نمی‌آید یا ۵۰۲ می‌دهد | `docker compose ps`؛ سلامت `app` را با `docker compose logs app` بررسی کنید. تا وقتی مهاجرت‌ها تمام نشده، `web` منتظر سالم شدن `app` می‌ماند. |
-| خطای اتصال به پایگاه‌داده در لاگ `app` | رمزهای `MYSQL_*` در `.env` هماهنگ باشند. اگر حجم `mysql_data` از قبل با رمز دیگری ساخته شده، یا رمز را همان قبلی بگذارید یا حجم را با `docker compose down -v` پاک کنید (داده‌ها از دست می‌رود). |
-| خطای ۴۱۳ هنگام آپلود فایل | حجم مجاز پیوست ۱۰ مگابایت است؛ سقف Nginx روی `12m` و `upload_max_filesize=12M` تنظیم شده. برای تغییر، هر دو مقدار را هماهنگ کنید. |
-| خطای «Application key» یا «No application encryption key» | مطمئن شوید حجم `app_keys` مانت شده یا `APP_KEY` در `.env` تنظیم است؛ سپس `docker compose up -d` را دوباره اجرا کنید. |
-| خطای دسترسی نوشتن در `storage` | کانتینر `app` را با کاربر root اجرا کنید (پیش‌فرض)؛ entrypoint مالکیت را اصلاح می‌کند. اگر volume دستی ساخته‌اید، `docker compose down && docker compose up -d` را امتحان کنید. |
-| تغییرات کد در کانتینر دیده نمی‌شود | ایمیج‌ها immutable هستند؛ با `docker compose up -d --build` دوباره بیلد کنید. |
-| بررسی پیکربندی Compose | `docker compose config` |
-| بررسی کانفیگ Nginx | `docker compose exec web nginx -t` |
-| بررسی خطای PHP | `docker compose exec app php -v` و `docker compose exec app php artisan about` |
+| `web` بالا نمی‌آید یا ۵۰۲ می‌دهد | `docker compose --env-file .env ps`؛ سلامت `app` و لاگ‌های آن را بررسی کنید؛ `web` تا `healthy` شدن `app` منتظر می‌ماند. |
+| `web` در HTTPS بالا نمی‌آید | وجود `certs/takhtjamshid.crt` و `.key` را بررسی کنید یا `sudo bash scripts/linux/setup-https.sh --force` را اجرا کنید. |
+| خطای اتصال به پایگاه‌داده در لاگ `app` | رمزهای `MYSQL_*` در `.env` هماهنگ باشند. اگر حجم `mysql_data` با رمز دیگری ساخته شده، یا رمز قبلی را برگردانید یا از پشتیبان بازیابی کنید. |
+| خطای ۴۱۳ هنگام آپلود فایل | حجم مجاز پیوست ۱۰ مگابایت است؛ سقف Nginx روی `12m` و `upload_max_filesize=12M`/`post_max_size=16M` تنظیم شده است. برای تغییر، همه را هماهنگ کنید. |
+| خطای «No application encryption key» | مطمئن شوید حجم `app_keys` مانت است یا `APP_KEY` در `.env` تنظیم شده؛ سپس `docker compose --env-file .env up -d`. |
+| خطای دسترسی نوشتن در `storage` | entrypoint مالکیت `storage` و `bootstrap/cache` را اصلاح می‌کند؛ در صورت مشکل `docker compose --env-file .env down && docker compose --env-file .env up -d`. |
+| تغییرات کد دیده نمی‌شود | ایمیج‌ها immutable هستند؛ با `scripts/linux/deploy-linux.sh` دوباره بیلد کنید. |
+| بررسی سلامت کلی | `sudo bash scripts/linux/health-check.sh` و `/var/log/takhtjamshid-health.log`. |
 
-## ۸. چک‌لیست امنیتی پیش از بهره‌برداری
+## ۹. چک‌لیست امنیتی پیش از بهره‌برداری
 
 - [ ] `MYSQL_PASSWORD` و `MYSQL_ROOT_PASSWORD` قوی و غیرپیش‌فرض هستند.
-- [ ] `APP_DEBUG=false` است.
-- [ ] `APP_URL` روی دامنهٔ واقعی با HTTPS تنظیم شده و TLS فعال است.
-- [ ] `AUTO_SEED=false` شده و رمز تمام حساب‌های نمونه تغییر یافته یا حساب‌ها غیرفعال/حذف شده‌اند.
-- [ ] پورت `db` به بیرون منتشر نشده است (در `docker-compose.yml` همچنان بدون `ports`).
-- [ ] فایل `.env` با دسترسی محدود (مثلاً `600`) نگهداری و در مخزن کد commit نمی‌شود.
-- [ ] پشتیبان‌گیری خودکار پایگاه‌داده و پیوست‌ها فعال و بازیابی آزمایش شده است.
-- [ ] فایروال سرور فقط پورت‌های ۸۰/۴۴۳ (یا پورت داخلی پروکسی) را باز می‌گذارد.
-- [ ] کلید `APP_KEY` (حجم `app_keys` یا مقدار `.env`) در نسخه‌های پشتیبان نگهداری می‌شود؛ بدون آن توکن‌های فعال نامعتبر می‌شوند.
-
-## ۹. به‌روزرسانی بدون توقف (اختیاری)
-
-برای نصب‌های بزرگ‌تر می‌توان سرویس‌های بدون حالت (`web`) را پشت پروکسی معکوس با دو نسخه جایگزین کرد؛ داده‌ها در `db` و حجم‌های `app_*` متمرکزند. حداقلِ نسخهٔ فعلی، توقف کوتاه هنگام `docker compose up -d --build` است که برای تیم‌های داخلی قابل قبول است.
+- [ ] `APP_ENV=production` و `APP_DEBUG=false` است.
+- [ ] `APP_URL` روی آدرس واقعی (ترجیحاً HTTPS) تنظیم شده است.
+- [ ] `AUTO_SEED=false` است و هیچ حساب/دادهٔ نمونه‌ای روی سرور تولیدی وجود ندارد.
+- [ ] پورت `db` به بیرون منتشر نشده است.
+- [ ] فایل `.env` با دسترسی `600` نگهداری و در مخزن کد commit نمی‌شود.
+- [ ] پشتیبان‌گیری خودکار فعال و بازیابی آزمایش شده است.
+- [ ] فایروال سرور فقط پورت‌های ۸۰/۴۴۳ (و SSH مدیریتی) را باز می‌گذارد.
+- [ ] کلید `APP_KEY` (حجم `app_keys` یا `.env`) و `certs/` در نسخه‌های پشتیبان امن نگهداری می‌شوند.
+- [ ] گواهی TLS روی کلاینت‌ها نصب شده یا از گواهی معتبر CA استفاده شده است.

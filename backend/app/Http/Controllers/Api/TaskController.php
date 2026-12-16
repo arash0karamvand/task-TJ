@@ -124,6 +124,22 @@ class TaskController extends Controller
         return TaskResource::collection($tasks);
     }
 
+    public function assignableUsers(Request $request): AnonymousResourceCollection
+    {
+        $user = $request->user();
+
+        $candidates = User::query()
+            ->active()
+            ->whereNull('left_at')
+            ->with(['department:id,name,slug', 'manager:id,name,role', 'roles'])
+            ->orderBy('name')
+            ->get()
+            ->filter(fn (User $candidate) => $user->can('assignTo', [Task::class, $candidate]))
+            ->values();
+
+        return UserResource::collection($candidates);
+    }
+
     public function store(StoreTaskRequest $request): JsonResponse
     {
         $task = $this->service->create($request->user(), $request->validated());

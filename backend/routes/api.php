@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DailyTaskController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DepartmentController;
 use App\Http\Controllers\Api\NotificationController;
@@ -11,7 +12,9 @@ use App\Http\Controllers\Api\ReportSummaryController;
 use App\Http\Controllers\Api\TaskAttachmentController;
 use App\Http\Controllers\Api\TaskCommentController;
 use App\Http\Controllers\Api\TaskController;
+use App\Http\Controllers\Api\TicketAttachmentController;
 use App\Http\Controllers\Api\TicketController;
+use App\Http\Controllers\Api\TicketDomainController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +42,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/tasks/grouped', [TaskController::class, 'grouped']);
         Route::get('/tasks/delegated', [TaskController::class, 'delegated']);
         Route::get('/tasks/trash', [TaskController::class, 'trash']);
+        Route::get('/tasks/assignable-users', [TaskController::class, 'assignableUsers']);
         Route::post('/tasks/{task}/restore', [TaskController::class, 'restore'])->withTrashed();
         Route::delete('/tasks/{task}/force', [TaskController::class, 'forceDelete'])->withTrashed();
 
@@ -101,12 +105,35 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/reports/{report}', [ReportController::class, 'show']);
     });
 
-    // Tickets (accountant -> managers)
+    // Daily task schedule / roster (separate from regular tasks)
+    Route::middleware('section:daily_tasks')->group(function () {
+        Route::get('/daily-tasks/templates', [DailyTaskController::class, 'templates']);
+        Route::post('/daily-tasks/templates', [DailyTaskController::class, 'storeTemplate']);
+        Route::patch('/daily-tasks/templates/{template}', [DailyTaskController::class, 'updateTemplate']);
+        Route::delete('/daily-tasks/templates/{template}', [DailyTaskController::class, 'destroyTemplate']);
+        Route::get('/daily-tasks', [DailyTaskController::class, 'index']);
+        Route::post('/daily-tasks/occurrences/{occurrence}/complete', [DailyTaskController::class, 'completeOccurrence']);
+    });
+
+    // Tickets (domains, workflow, passing, attachments and filters)
     Route::middleware('section:tickets')->group(function () {
+        Route::get('/tickets/targets', [TicketController::class, 'targets']);
+        Route::get('/ticket-domains', [TicketDomainController::class, 'index']);
+        Route::post('/ticket-domains', [TicketDomainController::class, 'store']);
+        Route::patch('/ticket-domains/{domain}', [TicketDomainController::class, 'update']);
+        Route::delete('/ticket-domains/{domain}', [TicketDomainController::class, 'destroy']);
+
         Route::get('/tickets', [TicketController::class, 'index']);
         Route::post('/tickets', [TicketController::class, 'store']);
         Route::get('/tickets/{ticket}', [TicketController::class, 'show']);
         Route::post('/tickets/{ticket}/reply', [TicketController::class, 'reply']);
+        Route::post('/tickets/{ticket}/pass', [TicketController::class, 'pass']);
+        Route::patch('/tickets/{ticket}/status', [TicketController::class, 'updateStatus']);
         Route::patch('/tickets/{ticket}/close', [TicketController::class, 'close']);
+
+        Route::post('/tickets/{ticket}/attachments', [TicketAttachmentController::class, 'store']);
+        Route::get('/ticket-attachments/{attachment}/download', [TicketAttachmentController::class, 'download'])
+            ->name('ticket-attachments.download');
+        Route::delete('/ticket-attachments/{attachment}', [TicketAttachmentController::class, 'destroy']);
     });
 });

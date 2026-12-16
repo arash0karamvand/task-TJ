@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Department;
 use App\Models\Task;
+use App\Models\TicketDomain;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -53,6 +54,21 @@ class TicketsTest extends TestCase
             'department_id' => $this->warehouse->id,
             'manager_id' => $this->owner->id,
         ]);
+
+        // Grant a permissive domain to the workflow test users.
+        $domain = TicketDomain::query()->create([
+            'name' => 'تست همه',
+            'slug' => 'test-all',
+            'allow_all' => true,
+            'is_active' => true,
+        ]);
+        $domain->departments()->sync(Department::query()->pluck('id')->all());
+        $domain->users()->sync([
+            $this->manager->id,
+            $this->accountant->id,
+            $this->otherEmployee->id,
+            $this->warehouseUser->id,
+        ]);
     }
 
     public function test_accountant_creates_ticket_manager_replies_and_marks_read(): void
@@ -100,7 +116,7 @@ class TicketsTest extends TestCase
         $this->postJson("/api/tickets/{$ticketId}/reply", ['body' => 'بسته است'])->assertForbidden();
     }
 
-    public function test_every_user_can_create_a_ticket_for_any_department(): void
+    public function test_domain_grant_allows_sending_ticket_to_any_department(): void
     {
         Sanctum::actingAs($this->otherEmployee);
 

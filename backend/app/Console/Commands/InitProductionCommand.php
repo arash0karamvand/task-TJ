@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\DepartmentSeeder;
 use Database\Seeders\RoleSeeder;
+use Database\Seeders\TicketDomainSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 
@@ -45,6 +46,7 @@ class InitProductionCommand extends Command
         // Base structure only (no demo users/tasks)
         $this->call('db:seed', ['--class' => RoleSeeder::class, '--force' => true]);
         $this->call('db:seed', ['--class' => DepartmentSeeder::class, '--force' => true]);
+        $this->call('db:seed', ['--class' => TicketDomainSeeder::class, '--force' => true]);
 
         $ownerRole = Role::query()->where('slug', Role::OWNER_SLUG)->firstOrFail();
         $management = Department::query()->where('slug', 'management')->first();

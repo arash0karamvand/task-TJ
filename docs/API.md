@@ -160,3 +160,32 @@ curl -s -X POST http://localhost:8080/api/auth/login \
 - **تیکت همگانی:** `POST /tickets` برای همهٔ کاربران فعال مجاز است؛ ورودی‌ها: `subject`, `body`, `category`, `priority`، `department_ids[]` (بخش‌ها)، `recipient_ids[]` (افراد، اختیاری) و `task_ids[]` (تسک‌های تگ‌شده، اختیاری، حداکثر ۱۰ و باید برای فرستنده قابل مشاهده باشند). حداقل یک بخش یا یک کاربر لازم است.
 - اعضای فعال هر دپارتمان انتخاب‌شده به‌صورت خودکار گیرنده می‌شوند؛ هر کاربر با `department_id` همان دپارتمان هم تیکت را می‌بیند و می‌تواند پاسخ دهد. خروجی تیکت شامل `departments[]` و `tasks[]` (فقط تسک‌های قابل مشاهده برای بیننده) است.
 - `ticket_departments` و `ticket_tasks` جداول جدید هستند؛ نقش سیستمی «کارمند» به‌طور پیش‌فرض دسترسی بخش «تیکت‌ها» را دارد.
+
+---
+
+# افزوده‌های نسخهٔ ۵
+
+## تیکت‌های دامنه‌دار و گردش‌کار کامل
+
+- **دامنه‌ها (فقط مدیرعامل):** `GET/POST /ticket-domains`، `PATCH/DELETE /ticket-domains/{domain}`؛ فیلدها: `name`, `slug?`, `description?`, `allow_all`, `is_active`, `sort_order`, `department_ids[]`, `role_ids[]`, `user_ids[]`. `GET` علاوه بر `data` شامل `meta.departments`، `meta.roles` و `meta.users` است.
+- **مقصدهای مجاز:** `GET /tickets/targets` → `{ data: { can_send_all, departments[], users[], categories[], priorities[], statuses[] } }`. هر کاربر همیشه به دپارتمان خودش دسترسی دارد؛ سایر دپارتمان‌ها فقط از دامنه‌های فعالِ تخصیص‌یافته به کاربر یا نقش‌هایش. دپارتمان‌ها فیلد `is_high_priority` دارند (در `PATCH /departments/{department}`).
+- **ایجاد تیکت:** `POST /tickets` با فیلدهای قبلی + `scope`: `selected|all`، `due_date?` (`Y-m-d`) و پیوست اختیاری `attachments[]` (هر فایل تا ۱۰MB، حداکثر ۵). `category` یکی از `financial|sales|warehouse|technical|administrative|other`، `priority` یکی از `low|medium|high|urgent`. `scope=all` فقط با دامنهٔ `allow_all` یا مدیرعامل.
+- **کد پیگیری:** هر تیکت `code` یکتا به شکل `TK-000001` دارد.
+- **فیلترها در `GET /tickets`:** `status`, `priority`, `category`, `department_id`, `creator_id`, `recipient_id`, `unread=1`, `q`, `from`, `to`, `due_from`, `due_to`, `sort=latest|oldest|priority`.
+- **پاس‌دادن در همهٔ مراحل:** `POST /tickets/{ticket}/pass` با `{ to_user_ids?[], to_department_ids?[], to_all?, note? }`. پاس‌دادن محدود به دامنهٔ ساخت تیکت نیست و به هر فرد/دپارتمان/همه مجاز است؛ گیرندگان قبلی همچنان تیکت را می‌بینند و پاس‌دادن تیکت بسته آن را باز می‌کند.
+- **تغییر وضعیت:** `PATCH /tickets/{ticket}/status` با `{ status: open|in_progress|answered|closed }` (سازنده، گیرنده یا مدیرعامل).
+- **پیوست‌ها:** `POST /tickets/{ticket}/attachments` (`file`)، `GET /ticket-attachments/{attachment}/download`، `DELETE /ticket-attachments/{attachment}`؛ پیوست در `POST /tickets/{ticket}/reply` هم با `attachments[]` پشتیبانی می‌شود.
+- پاسخ تیکت شامل `code`, `scope`, `due_date`, `attachments[]`, `transfers[]`, `events[]`, `can.pass` و `can.change_status` است.
+
+## جدول کارهای روزانه (جدا از تسک‌های عادی)
+
+- **قالب‌ها:** `GET /daily-tasks/templates` (همه)، `POST /daily-tasks/templates`، `PATCH /daily-tasks/templates/{template}`، `DELETE /daily-tasks/templates/{template}` (فقط مدیران/مدیرعامل). فیلدها: `title`, `description?`, `department_id?`, `priority`, `is_active`, `recurrence`: `daily|weekly|monthly`، `weekdays[]` (شمارهٔ روز هفته: ۰=یکشنبه … ۶=شنبه؛ برای هفتگی)، `day_of_month` (۱..۳۱ برای ماهانه)، `assignee_mode`: `fixed|rotation`، `start_date?`, `end_date?`, `user_ids[]` (ترتیب برای چرخش).
+- **نمونه‌ها:** `GET /daily-tasks?date=YYYY-MM-DD` یا `?from=&to=` (حداکثر ۶۲ روز) و فیلترهای `scope=mine|all`, `user_id`, `template_id`. نمونه‌ها به‌صورت idempotent برای بازهٔ درخواستی تولید می‌شوند.
+- **تکمیل:** `POST /daily-tasks/occurrences/{occurrence}/complete` با `{ status?: done|pending|skipped, note? }` (مسئول همان کار، مدیر یا مدیرعامل).
+- **فرمان Artisan:** `php artisan daily-tasks:generate {--from=} {--to=}`.
+
+## سلسله‌مراتب ارجاع تسک
+
+- `TaskPolicy::assignTo` بر اساس سطح سازمانی (مدیرعامل > مدیر > کارمند) و درخت `manager_id` اعمال می‌شود: هر کاربر فقط خودش؛ مدیر فقط زیرمجموعهٔ خودش با سطح پایین‌تر (نه بالادست، نه هم‌رده، نه خارج از شاخه)؛ مدیرعامل همه. همین قاعده در ویرایش مسئول و واگذاری (`delegateTo`) هم برقرار است.
+- `GET /tasks/assignable-users` فهرست کاربران مجاز برای ارجاع به کاربر فعلی را برمی‌گرداند.
+- بخش دسترسی `daily_tasks` به بخش‌ها اضافه شده و همهٔ نقش‌های سیستمی به‌صورت پیش‌فرض دسترسی `tickets` و `daily_tasks` دارند.

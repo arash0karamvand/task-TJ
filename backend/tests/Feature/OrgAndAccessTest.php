@@ -125,12 +125,12 @@ class OrgAndAccessTest extends TestCase
         $this->assertSame(User::SECTIONS, $this->owner->fresh()->sections());
     }
 
-    public function test_every_role_can_access_tickets_and_accountant_can_create_them(): void
+    public function test_every_role_can_access_and_create_tickets(): void
     {
         $this->assertTrue($this->accountant->canSeeSection('tickets'));
         $this->assertTrue($this->salesExpert->canSeeSection('tickets'));
         $this->assertTrue($this->accountant->canCreateTickets());
-        $this->assertFalse($this->salesExpert->canCreateTickets());
+        $this->assertTrue($this->salesExpert->canCreateTickets());
         $this->assertTrue($this->salesExpert->canSeeSection('reports'));
         $this->assertFalse($this->salesExpert->canSeeSection('people'));
         $this->assertTrue($this->salesManager->canSeeSection('people'));

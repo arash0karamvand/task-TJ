@@ -22,13 +22,14 @@ backend/.env
 backend/.env.*
 !.env.example
 !backend/.env.example
-!backend/.env.iis.example
 backend/database/*.sqlite
 backend/database/*.sqlite-*
 backend/.phpunit.result.cache
 backend/.phpunit.cache/
 
-# Local demo runtime, archives and release artifacts (kept locally only)
+# Local backups, archives and release artifacts (kept locally only)
 .runtime/
 archive/
 release/
+certs/
+backups/

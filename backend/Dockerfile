@@ -27,30 +27,32 @@ RUN composer dump-autoload \
         --no-scripts
 
 # ---------------------------------------------------------------
-# Stage 2 — PHP-FPM runtime
+# Stage 2 — PHP-FPM runtime (php:8.4-fpm-alpine includes curl,
+# dom, fileinfo, mbstring, openssl, pdo, sqlite, xml, etc.)
 # ---------------------------------------------------------------
 FROM php:8.4-fpm-alpine AS runtime
 
-# Extensions needed by Laravel + MySQL / SQLite drivers
-RUN apk add --no-cache sqlite-libs oniguruma \
-    && apk add --no-cache --virtual .build-deps sqlite-dev oniguruma-dev \
+# Iranian deployments can override this build arg with a faster Alpine mirror.
+ARG ALPINE_MIRROR=https://mirror.arvancloud.ir/alpine
+RUN sed -i \
+        -e "s#https://dl-cdn.alpinelinux.org/alpine#${ALPINE_MIRROR}#g" \
+        -e "s#http://dl-cdn.alpinelinux.org/alpine#${ALPINE_MIRROR}#g" \
+        -e "s#https://cdn.alpinelinux.org#${ALPINE_MIRROR}#g" \
+        -e "s#http://cdn.alpinelinux.org#${ALPINE_MIRROR}#g" \
+        /etc/apk/repositories \
     && docker-php-ext-install -j"$(nproc)" \
         pdo_mysql \
-        pdo_sqlite \
-        sqlite3 \
-        mbstring \
         bcmath \
         opcache \
-        pcntl \
-    && apk del .build-deps
+        pcntl
 
 WORKDIR /var/www/html
 
 COPY --from=vendor /app/vendor ./vendor
 COPY . .
 
-COPY docker/php/php.ini /usr/local/etc/php/conf.d/99-app.ini
-COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/99-opcache.ini
+COPY docker/php.ini /usr/local/etc/php/conf.d/99-app.ini
+COPY docker/opcache.ini /usr/local/etc/php/conf.d/99-opcache.ini
 COPY docker/entrypoint.sh /usr/local/bin/app-entrypoint
 
 RUN chmod +x /usr/local/bin/app-entrypoint \
