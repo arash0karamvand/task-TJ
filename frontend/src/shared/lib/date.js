@@ -160,12 +160,13 @@ const tehranDateFormatter = new Intl.DateTimeFormat('fa-IR', {
   day: 'numeric',
 });
 
-/** «۲۳ آذر ۱۴۰۵ · ۱۵:۳۰» از یک timestamp ISO */
+/** «۲۳ آذر ۱۴۰۵ · ۱۴ دسامبر ۲۰۲۶ · ۱۵:۳۰» از یک timestamp ISO (شمسی + میلادی + ساعت) */
 export function formatMoment(value) {
   if (!value) return '';
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return `${tehranDateFormatter.format(date)} · ${tehranClockFormatter.format(date)}`;
+  const iso = todayISO(date);
+  return `${formatJalali(iso)} · ${formatGregorian(iso)} · ${tehranClockFormatter.format(date)}`;
 }
 
 export function tehranTime(value) {

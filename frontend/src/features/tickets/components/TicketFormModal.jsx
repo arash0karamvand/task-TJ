@@ -4,6 +4,7 @@ import { AlertTriangle, Building2, FileText, Paperclip, Search, Send, Users } fr
 import { usePermissions } from '@/features/auth/usePermissions';
 import { useTasks } from '@/features/tasks/queries';
 import { priorityMeta, statusMeta } from '@/entities/task/model';
+import { formatDualDate } from '@/shared/lib/date';
 import { useToast } from '@/shared/ui/Toast';
 import Avatar from '@/shared/ui/Avatar';
 import Badge from '@/shared/ui/Badge';
@@ -235,7 +236,12 @@ export default function TicketFormModal({ open, onClose }) {
           </Select>
         </Field>
 
-        <Field label="مهلت رسیدگی (اختیاری)" htmlFor="ticket-due" error={fieldErrors.due_date?.[0]}>
+        <Field
+          label="مهلت رسیدگی (اختیاری)"
+          htmlFor="ticket-due"
+          hint={form.due_date ? formatDualDate(form.due_date) : 'تاریخ را میلادی انتخاب کنید؛ معادل شمسی نمایش داده می‌شود.'}
+          error={fieldErrors.due_date?.[0]}
+        >
           <Input
             id="ticket-due"
             type="date"

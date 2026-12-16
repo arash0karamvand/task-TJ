@@ -8,7 +8,7 @@ import Input from '@/shared/ui/Input';
 import Modal from '@/shared/ui/Modal';
 import Spinner from '@/shared/ui/Spinner';
 import Textarea from '@/shared/ui/Textarea';
-import { formatDualShort, todayISO } from '@/shared/lib/date';
+import { formatDualDate, formatDualShort, todayISO } from '@/shared/lib/date';
 import { useCreateReportSummary, useReports } from '../queries';
 
 export default function SummaryFormModal({ open, onClose }) {
@@ -113,7 +113,12 @@ export default function SummaryFormModal({ open, onClose }) {
           />
         </Field>
 
-        <Field label="از تاریخ" htmlFor="summary-from" error={fieldErrors.period_from?.[0]}>
+        <Field
+          label="از تاریخ"
+          htmlFor="summary-from"
+          hint={form.period_from ? formatDualDate(form.period_from) : undefined}
+          error={fieldErrors.period_from?.[0]}
+        >
           <Input
             id="summary-from"
             type="date"
@@ -123,7 +128,12 @@ export default function SummaryFormModal({ open, onClose }) {
           />
         </Field>
 
-        <Field label="تا تاریخ" htmlFor="summary-to" error={fieldErrors.period_to?.[0]}>
+        <Field
+          label="تا تاریخ"
+          htmlFor="summary-to"
+          hint={form.period_to ? formatDualDate(form.period_to) : undefined}
+          error={fieldErrors.period_to?.[0]}
+        >
           <Input
             id="summary-to"
             type="date"

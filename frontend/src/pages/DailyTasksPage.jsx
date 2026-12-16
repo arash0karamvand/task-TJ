@@ -8,7 +8,8 @@ import { useCompleteDailyOccurrence, useDailyTaskTemplates, useDailyTasks } from
 import {
   addDaysISO,
   faDigits,
-  formatJalali,
+  formatDualDate,
+  formatDualShort,
   todayISO,
   weekdayIndex,
   weekdayName,
@@ -116,7 +117,7 @@ export default function DailyTasksPage() {
         <div className="daily-toolbar__range">
           <CalendarDays size={15} />
           <span>
-            {formatJalali(from)} تا {formatJalali(to)}
+            {formatDualDate(from)} تا {formatDualDate(to)}
           </span>
           <Badge tone="gray">{faDigits(occurrences.length)} کار در این هفته</Badge>
         </div>
@@ -158,7 +159,7 @@ export default function DailyTasksPage() {
                   {days.map((day) => (
                     <th key={day} className={day === today ? 'is-today' : ''}>
                       <span>{weekdayName(day)}</span>
-                      <small>{formatJalali(day, { withYear: false })}</small>
+                      <small>{formatDualShort(day)}</small>
                     </th>
                   ))}
                 </tr>

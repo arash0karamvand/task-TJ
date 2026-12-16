@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ClipboardList, Trash2 } from 'lucide-react';
 
 import { useDepartments, useUserOptions } from '@/features/users/queries';
+import { formatDualDate } from '@/shared/lib/date';
 import { useToast } from '@/shared/ui/Toast';
 import Avatar from '@/shared/ui/Avatar';
 import Badge from '@/shared/ui/Badge';
@@ -262,11 +263,21 @@ export default function DailyTemplateFormModal({ open, onClose, template = null 
           </Field>
         )}
 
-        <Field label="تاریخ شروع (میلادی)" htmlFor="daily-start" hint="خالی = بدون محدودیت شروع" error={fieldErrors.start_date?.[0]}>
+        <Field
+          label="تاریخ شروع"
+          htmlFor="daily-start"
+          hint={form.start_date ? formatDualDate(form.start_date) : 'خالی = بدون محدودیت شروع'}
+          error={fieldErrors.start_date?.[0]}
+        >
           <Input id="daily-start" type="date" dir="ltr" value={form.start_date} onChange={change('start_date')} />
         </Field>
 
-        <Field label="تاریخ پایان (میلادی)" htmlFor="daily-end" hint="خالی = بدون پایان" error={fieldErrors.end_date?.[0]}>
+        <Field
+          label="تاریخ پایان"
+          htmlFor="daily-end"
+          hint={form.end_date ? formatDualDate(form.end_date) : 'خالی = بدون پایان'}
+          error={fieldErrors.end_date?.[0]}
+        >
           <Input id="daily-end" type="date" dir="ltr" value={form.end_date} onChange={change('end_date')} />
         </Field>
 
